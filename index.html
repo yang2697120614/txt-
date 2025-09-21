@@ -64,7 +64,7 @@
         <!-- 介绍部分 -->
         <section class="text-center mb-12 max-w-3xl mx-auto">
             <h2 class="text-[clamp(1.5rem,3vw,2.5rem)] font-bold mb-4 text-neutral">简单高效的TXT文件拆分工具</h2>
-            <p class="text-gray-600 text-lg mb-6">上传你的TXT文件，我们会将其拆分为不大于4MB的多个文件，方便你存储和分享</p>
+            <p class="text-gray-600 text-lg mb-6">上传你的TXT文件，我们会将其拆分为指定数量的文件，方便你存储和分享</p>
             <div class="flex flex-wrap justify-center gap-4 text-sm text-gray-500">
                 <div class="flex items-center">
                     <i class="fa fa-check-circle text-secondary mr-2"></i>
@@ -112,11 +112,11 @@
                 <!-- 拆分设置 -->
                 <div class="mt-4 pt-4 border-t border-gray-100">
                     <div class="flex items-center justify-between">
-                        <label for="chunk-size" class="text-gray-600">拆分大小：</label>
+                        <label for="split-count" class="text-gray-600">拆分数量：</label>
                         <div class="flex items-center">
-                            <input type="number" id="chunk-size" value="4" min="1" max="100" 
+                            <input type="number" id="split-count" value="2" min="2" max="100" 
                                 class="w-16 border border-gray-300 rounded px-2 py-1 text-center">
-                            <span class="ml-2 text-gray-600">MB</span>
+                            <span class="ml-2 text-gray-600">个</span>
                         </div>
                     </div>
                 </div>
@@ -184,7 +184,7 @@
                         <i class="fa fa-cog text-secondary text-xl"></i>
                     </div>
                     <h4 class="font-semibold text-lg mb-2">设置参数</h4>
-                    <p class="text-gray-600 text-sm">设置每个拆分文件的最大大小（默认4MB）</p>
+                    <p class="text-gray-600 text-sm">设置想要拆分的文件数量（默认2个）</p>
                 </div>
                 <div class="bg-white p-6 rounded-lg shadow-sm hover:shadow-md transition-all-300">
                     <div class="w-12 h-12 bg-purple-100 rounded-full flex items-center justify-center mb-4">
@@ -235,7 +235,7 @@
         const fileSize = document.getElementById('file-size');
         const removeFile = document.getElementById('remove-file');
         const splitButton = document.getElementById('split-button');
-        const chunkSizeInput = document.getElementById('chunk-size');
+        const splitCountInput = document.getElementById('split-count');
         const processingArea = document.getElementById('processing-area');
         const processingStatus = document.getElementById('processing-status');
         const progressBar = document.getElementById('progress-bar');
@@ -333,13 +333,12 @@
         splitButton.addEventListener('click', function() {
             if (!selectedFile) return;
             
-            // 获取拆分大小（MB转换为字节）
-            const chunkSizeMB = parseInt(chunkSizeInput.value);
-            if (isNaN(chunkSizeMB) || chunkSizeMB <= 0) {
-                alert('请输入有效的拆分大小');
+            // 获取拆分数量
+            const splitCount = parseInt(splitCountInput.value);
+            if (isNaN(splitCount) || splitCount < 2 || splitCount > 100) {
+                alert('请输入有效的拆分数量（2-100）');
                 return;
             }
-            const chunkSize = chunkSizeMB * 1024 * 1024; // MB to bytes
             
             // 显示处理区域
             processingArea.classList.remove('hidden');
@@ -356,96 +355,55 @@
             
             reader.onload = function(e) {
                 const content = e.target.result;
-                splitFile(content, chunkSize);
+                splitFile(content, splitCount);
             };
             
             reader.readAsText(selectedFile);
         });
         
-        // 拆分文件
-        function splitFile(content, chunkSize) {
+        // 拆分文件 - 按数量拆分
+        function splitFile(content, splitCount) {
             const fileBaseName = selectedFile.name.replace(/\.txt$/i, '');
             splitFiles = [];
             let position = 0;
-            let fileIndex = 1;
             const totalLength = content.length;
             
             // 更新进度
             updateProgress(10, '开始拆分文件...');
             
-            // 如果文件内容很小，小于目标大小的70%，就不拆分了
-            const initialBlob = new Blob([content], { type: 'text/plain' });
-            if (initialBlob.size < chunkSize * 0.7) {
-                // 创建文件名
-                const fileName = `${fileBaseName}_1.txt`;
-                
-                // 添加到拆分文件列表
-                splitFiles.push({
-                    name: fileName,
-                    blob: initialBlob
-                });
-                
-                // 更新进度
-                updateProgress(100, '拆分完成');
-                
-                // 延迟显示结果
-                setTimeout(() => {
-                    showResults();
-                }, 500);
-                
-                return;
-            }
+            // 计算每个文件的理想大小（字符数）
+            const idealChunkSize = Math.floor(totalLength / splitCount);
             
-            while (position < totalLength) {
-                // 尝试从当前位置开始创建一个接近目标大小的块
-                let tempEnd = Math.min(position + Math.floor(chunkSize * 0.9), totalLength);
-                let tempChunk = content.substring(position, tempEnd);
-                let tempBlob = new Blob([tempChunk], { type: 'text/plain' });
-                
-                // 精确调整大小：如果太大，就减小；如果太小，就增大
-                while (true) {
-                    // 如果当前块太大，减小大小
-                    if (tempBlob.size > chunkSize) {
-                        // 计算需要减小的比例
-                        const scaleFactor = chunkSize / tempBlob.size * 0.98; // 留一点余量
-                        tempEnd = Math.max(position + 1, position + Math.floor((tempEnd - position) * scaleFactor));
-                        tempChunk = content.substring(position, tempEnd);
-                        tempBlob = new Blob([tempChunk], { type: 'text/plain' });
-                    }
-                    // 如果当前块小于目标大小的90%，尝试增大
-                    else if (tempBlob.size < chunkSize * 0.9 && tempEnd < totalLength) {
-                        // 计算可以增加的比例
-                        const scaleFactor = chunkSize / tempBlob.size * 0.98;
-                        const newEnd = Math.min(totalLength, position + Math.floor((tempEnd - position) * scaleFactor));
-                        // 如果没有变化，就退出循环
-                        if (newEnd === tempEnd) break;
-                        tempEnd = newEnd;
-                        tempChunk = content.substring(position, tempEnd);
-                        tempBlob = new Blob([tempChunk], { type: 'text/plain' });
-                    }
-                    // 如果大小合适，就退出循环
-                    else {
-                        break;
-                    }
+            for (let fileIndex = 1; fileIndex <= splitCount; fileIndex++) {
+                // 计算当前块的结束位置
+                let tempEnd;
+                if (fileIndex === splitCount) {
+                    // 最后一个文件包含剩余所有内容
+                    tempEnd = totalLength;
+                } else {
+                    // 其他文件尝试接近理想大小
+                    tempEnd = position + idealChunkSize;
                 }
                 
                 // 尝试在附近找到最近的换行符，避免在单词中间拆分
                 if (tempEnd < totalLength) {
+                    const maxSearchRange = Math.min(1000, idealChunkSize / 2); // 限制搜索范围
                     let lastNewline = content.lastIndexOf('\n', tempEnd);
-                    // 如果找到了换行符，并且离当前位置不太远（不超过1000个字符）
-                    if (lastNewline > position && (tempEnd - lastNewline) < 1000) {
-                        // 检查使用换行符后的文件大小是否在合理范围内
-                        const newlineChunk = content.substring(position, lastNewline + 1);
-                        const newlineBlob = new Blob([newlineChunk], { type: 'text/plain' });
-                        
-                        // 如果使用换行符后的大小不超过目标大小的105%，就使用换行符位置
-                        if (newlineBlob.size <= chunkSize * 1.05) {
-                            tempEnd = lastNewline + 1;
-                            tempChunk = newlineChunk;
-                            tempBlob = newlineBlob;
-                        }
+                    let nextNewline = content.indexOf('\n', tempEnd);
+                    
+                    // 优先考虑后面的换行符，避免文件大小差异太大
+                    if (nextNewline !== -1 && (nextNewline - tempEnd) < maxSearchRange) {
+                        tempEnd = nextNewline + 1;
+                    } 
+                    // 如果后面没有合适的换行符，考虑前面的
+                    else if (lastNewline > position && (tempEnd - lastNewline) < maxSearchRange) {
+                        tempEnd = lastNewline + 1;
                     }
                 }
+                
+                // 截取内容并创建Blob
+                const tempChunk = content.substring(position, tempEnd);
+                const tempBlob = new Blob([tempChunk], { type: 'text/plain' });
                 
                 // 创建文件名
                 const fileName = `${fileBaseName}_${fileIndex}.txt`;
@@ -456,13 +414,12 @@
                     blob: tempBlob
                 });
                 
-                // 更新位置和索引
+                // 更新位置
                 position = tempEnd;
-                fileIndex++;
                 
                 // 更新进度
-                const progress = 10 + Math.floor((position / totalLength) * 80);
-                updateProgress(progress, `正在拆分: ${fileIndex - 1}个文件`);
+                const progress = 10 + Math.floor((fileIndex / splitCount) * 80);
+                updateProgress(progress, `正在拆分: ${fileIndex}个文件`);
             }
             
             // 完成拆分
