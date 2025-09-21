@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TXT文件拆分工具</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    
+    <!-- 配置Tailwind自定义颜色和字体 -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3B82F6',
+                        secondary: '#10B981',
+                        neutral: '#1F2937',
+                        light: '#F3F4F6',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .file-drop-active {
+                @apply border-primary bg-blue-50;
+            }
+            .transition-all-300 {
+                @apply transition-all duration-300 ease-in-out;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen font-sans text-neutral">
+    <!-- 顶部导航栏 -->
+    <header class="bg-white shadow-md sticky top-0 z-50 transition-all duration-300">
+        <div class="container mx-auto px-4 py-4 flex justify-between items-center">
+            <div class="flex items-center space-x-2">
+                <i class="fa fa-file-text-o text-primary text-2xl"></i>
+                <h1 class="text-xl md:text-2xl font-bold text-neutral">TXT文件拆分工具</h1>
+            </div>
+            <div class="hidden md:flex items-center space-x-6">
+                <a href="#" class="text-gray-600 hover:text-primary transition-all-300">
+                    <i class="fa fa-question-circle mr-1"></i>帮助
+                </a>
+                <a href="#" class="text-gray-600 hover:text-primary transition-all-300">
+                    <i class="fa fa-info-circle mr-1"></i>关于
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主要内容区 -->
+    <main class="container mx-auto px-4 py-8 md:py-16">
+        <!-- 介绍部分 -->
+        <section class="text-center mb-12 max-w-3xl mx-auto">
+            <h2 class="text-[clamp(1.5rem,3vw,2.5rem)] font-bold mb-4 text-neutral">简单高效的TXT文件拆分工具</h2>
+            <p class="text-gray-600 text-lg mb-6">上传你的TXT文件，我们会将其拆分为不大于4MB的多个文件，方便你存储和分享</p>
+            <div class="flex flex-wrap justify-center gap-4 text-sm text-gray-500">
+                <div class="flex items-center">
+                    <i class="fa fa-check-circle text-secondary mr-2"></i>
+                    <span>保留原始文件格式</span>
+                </div>
+                <div class="flex items-center">
+                    <i class="fa fa-check-circle text-secondary mr-2"></i>
+                    <span>智能拆分，不破坏内容</span>
+                </div>
+                <div class="flex items-center">
+                    <i class="fa fa-check-circle text-secondary mr-2"></i>
+                    <span>免费使用，无需注册</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- 文件上传区域 -->
+        <section class="max-w-2xl mx-auto mb-16">
+            <div id="file-drop-area" class="border-2 border-dashed border-gray-300 rounded-xl p-8 text-center cursor-pointer transition-all-300 hover:border-primary">
+                <i class="fa fa-cloud-upload text-5xl text-gray-400 mb-4 transition-all-300"></i>
+                <h3 class="text-xl font-semibold mb-2">拖放TXT文件到这里</h3>
+                <p class="text-gray-500 mb-6">或者点击选择文件</p>
+                <label class="inline-block bg-primary hover:bg-primary/90 text-white font-medium py-3 px-6 rounded-lg transition-all-300 shadow-md hover:shadow-lg">
+                    <i class="fa fa-file-text-o mr-2"></i>选择TXT文件
+                    <input type="file" id="file-input" accept=".txt" class="hidden">
+                </label>
+                <p class="text-xs text-gray-400 mt-4">支持的格式：.txt | 单个文件大小无限制</p>
+            </div>
+
+            <!-- 上传文件信息 -->
+            <div id="file-info" class="hidden mt-6 bg-white rounded-lg shadow p-4">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center">
+                        <i class="fa fa-file-text-o text-primary text-xl mr-3"></i>
+                        <div>
+                            <h4 id="file-name" class="font-medium truncate max-w-[200px] md:max-w-[400px]"></h4>
+                            <p id="file-size" class="text-sm text-gray-500"></p>
+                        </div>
+                    </div>
+                    <button id="remove-file" class="text-gray-400 hover:text-red-500 transition-all-300">
+                        <i class="fa fa-times-circle text-xl"></i>
+                    </button>
+                </div>
+                
+                <!-- 拆分设置 -->
+                <div class="mt-4 pt-4 border-t border-gray-100">
+                    <div class="flex items-center justify-between">
+                        <label for="chunk-size" class="text-gray-600">拆分大小：</label>
+                        <div class="flex items-center">
+                            <input type="number" id="chunk-size" value="4" min="1" max="100" 
+                                class="w-16 border border-gray-300 rounded px-2 py-1 text-center">
+                            <span class="ml-2 text-gray-600">MB</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 拆分按钮 -->
+                <button id="split-button" class="mt-6 w-full bg-secondary hover:bg-secondary/90 text-white font-medium py-3 px-6 rounded-lg transition-all-300 shadow-md hover:shadow-lg">
+                    <i class="fa fa-scissors mr-2"></i>开始拆分文件
+                </button>
+            </div>
+        </section>
+
+        <!-- 处理状态区域 -->
+        <section id="processing-area" class="max-w-2xl mx-auto mb-16 hidden">
+            <div class="bg-white rounded-lg shadow p-6 text-center">
+                <div class="flex justify-center mb-4">
+                    <div class="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary"></div>
+                </div>
+                <h3 class="text-xl font-semibold mb-2">正在拆分文件...</h3>
+                <p id="processing-status" class="text-gray-600">准备开始处理</p>
+                
+                <!-- 进度条 -->
+                <div class="mt-6 bg-gray-200 rounded-full h-2.5">
+                    <div id="progress-bar" class="bg-primary h-2.5 rounded-full w-0 transition-all duration-300"></div>
+                </div>
+                <p id="progress-text" class="text-sm text-gray-500 mt-2">0%</p>
+            </div>
+        </section>
+
+        <!-- 结果区域 -->
+        <section id="results-area" class="max-w-2xl mx-auto mb-16 hidden">
+            <div class="bg-white rounded-lg shadow p-6">
+                <div class="text-center mb-6">
+                    <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-green-100 text-secondary mb-4">
+                        <i class="fa fa-check text-2xl"></i>
+                    </div>
+                    <h3 class="text-xl font-semibold mb-2">拆分完成！</h3>
+                    <p class="text-gray-600">你的文件已成功拆分为 <span id="num-files" class="font-medium text-primary"></span> 个文件</p>
+                </div>
+                
+                <!-- 文件列表 -->
+                <div id="file-list" class="space-y-3 max-h-60 overflow-y-auto pr-2">
+                    <!-- 拆分后的文件会动态添加到这里 -->
+                </div>
+                
+                <!-- 下载全部按钮 -->
+                <button id="download-all" class="mt-6 w-full bg-primary hover:bg-primary/90 text-white font-medium py-3 px-6 rounded-lg transition-all-300 shadow-md hover:shadow-lg">
+                    <i class="fa fa-download mr-2"></i>下载所有文件
+                </button>
+            </div>
+        </section>
+
+        <!-- 使用说明 -->
+        <section class="max-w-3xl mx-auto mb-16">
+            <h3 class="text-2xl font-bold mb-6 text-center">使用说明</h3>
+            <div class="grid md:grid-cols-3 gap-6">
+                <div class="bg-white p-6 rounded-lg shadow-sm hover:shadow-md transition-all-300">
+                    <div class="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center mb-4">
+                        <i class="fa fa-upload text-primary text-xl"></i>
+                    </div>
+                    <h4 class="font-semibold text-lg mb-2">上传文件</h4>
+                    <p class="text-gray-600 text-sm">点击上传按钮或直接拖放TXT文件到上传区域</p>
+                </div>
+                <div class="bg-white p-6 rounded-lg shadow-sm hover:shadow-md transition-all-300">
+                    <div class="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center mb-4">
+                        <i class="fa fa-cog text-secondary text-xl"></i>
+                    </div>
+                    <h4 class="font-semibold text-lg mb-2">设置参数</h4>
+                    <p class="text-gray-600 text-sm">设置每个拆分文件的最大大小（默认4MB）</p>
+                </div>
+                <div class="bg-white p-6 rounded-lg shadow-sm hover:shadow-md transition-all-300">
+                    <div class="w-12 h-12 bg-purple-100 rounded-full flex items-center justify-center mb-4">
+                        <i class="fa fa-download text-purple-500 text-xl"></i>
+                    </div>
+                    <h4 class="font-semibold text-lg mb-2">下载文件</h4>
+                    <p class="text-gray-600 text-sm">拆分完成后，可单独下载或批量下载所有文件</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 页脚 -->
+    <footer class="bg-neutral text-white py-8">
+        <div class="container mx-auto px-4">
+            <div class="flex flex-col md:flex-row justify-between items-center">
+                <div class="mb-4 md:mb-0">
+                    <div class="flex items-center space-x-2">
+                        <i class="fa fa-file-text-o text-primary"></i>
+                        <span class="font-bold">TXT文件拆分工具</span>
+                    </div>
+                    <p class="text-gray-400 text-sm mt-2">简单、高效的在线文件处理工具</p>
+                </div>
+                <div class="flex space-x-6">
+                    <a href="#" class="text-gray-400 hover:text-white transition-all-300">
+                        <i class="fa fa-github text-xl"></i>
+                    </a>
+                    <a href="#" class="text-gray-400 hover:text-white transition-all-300">
+                        <i class="fa fa-twitter text-xl"></i>
+                    </a>
+                    <a href="#" class="text-gray-400 hover:text-white transition-all-300">
+                        <i class="fa fa-envelope text-xl"></i>
+                    </a>
+                </div>
+            </div>
+            <div class="border-t border-gray-700 mt-6 pt-6 text-center text-gray-400 text-sm">
+                &copy; 2023 TXT文件拆分工具 | 所有操作均在本地完成，保护您的隐私
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // DOM元素
+        const fileDropArea = document.getElementById('file-drop-area');
+        const fileInput = document.getElementById('file-input');
+        const fileInfo = document.getElementById('file-info');
+        const fileName = document.getElementById('file-name');
+        const fileSize = document.getElementById('file-size');
+        const removeFile = document.getElementById('remove-file');
+        const splitButton = document.getElementById('split-button');
+        const chunkSizeInput = document.getElementById('chunk-size');
+        const processingArea = document.getElementById('processing-area');
+        const processingStatus = document.getElementById('processing-status');
+        const progressBar = document.getElementById('progress-bar');
+        const progressText = document.getElementById('progress-text');
+        const resultsArea = document.getElementById('results-area');
+        const numFiles = document.getElementById('num-files');
+        const fileList = document.getElementById('file-list');
+        const downloadAll = document.getElementById('download-all');
+        
+        // 全局变量
+        let selectedFile = null;
+        let splitFiles = [];
+        
+        // 拖放事件处理
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+            fileDropArea.addEventListener(eventName, preventDefaults, false);
+        });
+        
+        function preventDefaults(e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+        
+        ['dragenter', 'dragover'].forEach(eventName => {
+            fileDropArea.addEventListener(eventName, highlight, false);
+        });
+        
+        ['dragleave', 'drop'].forEach(eventName => {
+            fileDropArea.addEventListener(eventName, unhighlight, false);
+        });
+        
+        function highlight() {
+            fileDropArea.classList.add('file-drop-active');
+        }
+        
+        function unhighlight() {
+            fileDropArea.classList.remove('file-drop-active');
+        }
+        
+        // 处理文件拖放
+        fileDropArea.addEventListener('drop', handleDrop, false);
+        
+        function handleDrop(e) {
+            const dt = e.dataTransfer;
+            const file = dt.files[0];
+            
+            if (file) {
+                handleFiles(file);
+            }
+        }
+        
+        // 处理文件选择
+        fileInput.addEventListener('change', function() {
+            if (this.files.length > 0) {
+                handleFiles(this.files[0]);
+            }
+        });
+        
+        // 点击上传区域触发文件选择
+        fileDropArea.addEventListener('click', function() {
+            fileInput.click();
+        });
+        
+        // 处理文件
+        function handleFiles(file) {
+            // 检查文件类型
+            if (file.type !== 'text/plain' && !file.name.endsWith('.txt')) {
+                alert('请上传TXT格式的文件');
+                return;
+            }
+            
+            selectedFile = file;
+            
+            // 显示文件信息
+            fileName.textContent = file.name;
+            fileSize.textContent = formatFileSize(file.size);
+            
+            // 显示文件信息区域
+            fileInfo.classList.remove('hidden');
+            
+            // 滚动到文件信息区域
+            fileInfo.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+        
+        // 移除文件
+        removeFile.addEventListener('click', function() {
+            selectedFile = null;
+            fileInput.value = '';
+            fileInfo.classList.add('hidden');
+            resultsArea.classList.add('hidden');
+            splitFiles = [];
+        });
+        
+        // 开始拆分文件
+        splitButton.addEventListener('click', function() {
+            if (!selectedFile) return;
+            
+            // 获取拆分大小（MB转换为字节）
+            const chunkSizeMB = parseInt(chunkSizeInput.value);
+            if (isNaN(chunkSizeMB) || chunkSizeMB <= 0) {
+                alert('请输入有效的拆分大小');
+                return;
+            }
+            const chunkSize = chunkSizeMB * 1024 * 1024; // MB to bytes
+            
+            // 显示处理区域
+            processingArea.classList.remove('hidden');
+            resultsArea.classList.add('hidden');
+            progressBar.style.width = '0%';
+            progressText.textContent = '0%';
+            processingStatus.textContent = '正在读取文件...';
+            
+            // 滚动到处理区域
+            processingArea.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            
+            // 读取文件并拆分
+            const reader = new FileReader();
+            
+            reader.onload = function(e) {
+                const content = e.target.result;
+                splitFile(content, chunkSize);
+            };
+            
+            reader.readAsText(selectedFile);
+        });
+        
+        // 拆分文件
+        function splitFile(content, chunkSize) {
+            const fileBaseName = selectedFile.name.replace(/\.txt$/i, '');
+            splitFiles = [];
+            let position = 0;
+            let fileIndex = 1;
+            const totalLength = content.length;
+            
+            // 更新进度
+            updateProgress(10, '开始拆分文件...');
+            
+            // 如果文件内容很小，小于目标大小的70%，就不拆分了
+            const initialBlob = new Blob([content], { type: 'text/plain' });
+            if (initialBlob.size < chunkSize * 0.7) {
+                // 创建文件名
+                const fileName = `${fileBaseName}_1.txt`;
+                
+                // 添加到拆分文件列表
+                splitFiles.push({
+                    name: fileName,
+                    blob: initialBlob
+                });
+                
+                // 更新进度
+                updateProgress(100, '拆分完成');
+                
+                // 延迟显示结果
+                setTimeout(() => {
+                    showResults();
+                }, 500);
+                
+                return;
+            }
+            
+            while (position < totalLength) {
+                // 尝试从当前位置开始创建一个接近目标大小的块
+                let tempEnd = Math.min(position + Math.floor(chunkSize * 0.9), totalLength);
+                let tempChunk = content.substring(position, tempEnd);
+                let tempBlob = new Blob([tempChunk], { type: 'text/plain' });
+                
+                // 精确调整大小：如果太大，就减小；如果太小，就增大
+                while (true) {
+                    // 如果当前块太大，减小大小
+                    if (tempBlob.size > chunkSize) {
+                        // 计算需要减小的比例
+                        const scaleFactor = chunkSize / tempBlob.size * 0.98; // 留一点余量
+                        tempEnd = Math.max(position + 1, position + Math.floor((tempEnd - position) * scaleFactor));
+                        tempChunk = content.substring(position, tempEnd);
+                        tempBlob = new Blob([tempChunk], { type: 'text/plain' });
+                    }
+                    // 如果当前块小于目标大小的90%，尝试增大
+                    else if (tempBlob.size < chunkSize * 0.9 && tempEnd < totalLength) {
+                        // 计算可以增加的比例
+                        const scaleFactor = chunkSize / tempBlob.size * 0.98;
+                        const newEnd = Math.min(totalLength, position + Math.floor((tempEnd - position) * scaleFactor));
+                        // 如果没有变化，就退出循环
+                        if (newEnd === tempEnd) break;
+                        tempEnd = newEnd;
+                        tempChunk = content.substring(position, tempEnd);
+                        tempBlob = new Blob([tempChunk], { type: 'text/plain' });
+                    }
+                    // 如果大小合适，就退出循环
+                    else {
+                        break;
+                    }
+                }
+                
+                // 尝试在附近找到最近的换行符，避免在单词中间拆分
+                if (tempEnd < totalLength) {
+                    let lastNewline = content.lastIndexOf('\n', tempEnd);
+                    // 如果找到了换行符，并且离当前位置不太远（不超过1000个字符）
+                    if (lastNewline > position && (tempEnd - lastNewline) < 1000) {
+                        // 检查使用换行符后的文件大小是否在合理范围内
+                        const newlineChunk = content.substring(position, lastNewline + 1);
+                        const newlineBlob = new Blob([newlineChunk], { type: 'text/plain' });
+                        
+                        // 如果使用换行符后的大小不超过目标大小的105%，就使用换行符位置
+                        if (newlineBlob.size <= chunkSize * 1.05) {
+                            tempEnd = lastNewline + 1;
+                            tempChunk = newlineChunk;
+                            tempBlob = newlineBlob;
+                        }
+                    }
+                }
+                
+                // 创建文件名
+                const fileName = `${fileBaseName}_${fileIndex}.txt`;
+                
+                // 添加到拆分文件列表
+                splitFiles.push({
+                    name: fileName,
+                    blob: tempBlob
+                });
+                
+                // 更新位置和索引
+                position = tempEnd;
+                fileIndex++;
+                
+                // 更新进度
+                const progress = 10 + Math.floor((position / totalLength) * 80);
+                updateProgress(progress, `正在拆分: ${fileIndex - 1}个文件`);
+            }
+            
+            // 完成拆分
+            updateProgress(100, '拆分完成');
+            
+            // 延迟显示结果，让用户看到完成的进度
+            setTimeout(() => {
+                showResults();
+            }, 500);
+        }
+        
+        // 更新进度
+        function updateProgress(percent, statusText) {
+            progressBar.style.width = `${percent}%`;
+            progressText.textContent = `${percent}%`;
+            processingStatus.textContent = statusText;
+        }
+        
+        // 显示结果
+        function showResults() {
+            processingArea.classList.add('hidden');
+            resultsArea.classList.remove('hidden');
+            
+            // 显示文件数量
+            numFiles.textContent = splitFiles.length;
+            
+            // 清空文件列表
+            fileList.innerHTML = '';
+            
+            // 添加文件到列表
+            splitFiles.forEach((file, index) => {
+                const fileItem = document.createElement('div');
+                fileItem.className = 'flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-all-300';
+                
+                fileItem.innerHTML = `
+                    <div class="flex items-center">
+                        <i class="fa fa-file-text-o text-primary mr-3"></i>
+                        <div>
+                            <p class="font-medium text-sm truncate max-w-[200px] md:max-w-[300px]">${file.name}</p>
+                            <p class="text-xs text-gray-500">${formatFileSize(file.blob.size)}</p>
+                        </div>
+                    </div>
+                    <button class="download-file bg-primary/10 hover:bg-primary/20 text-primary p-2 rounded transition-all-300" data-index="${index}">
+                        <i class="fa fa-download"></i>
+                    </button>
+                `;
+                
+                fileList.appendChild(fileItem);
+            });
+            
+            // 添加下载事件监听
+            document.querySelectorAll('.download-file').forEach(button => {
+                button.addEventListener('click', function() {
+                    const index = parseInt(this.getAttribute('data-index'));
+                    downloadFile(splitFiles[index]);
+                });
+            });
+            
+            // 滚动到结果区域
+            resultsArea.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+        
+        // 下载单个文件
+        function downloadFile(file) {
+            const url = URL.createObjectURL(file.blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = file.name;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+        
+        // 下载所有文件（由于浏览器限制，逐个下载）
+        downloadAll.addEventListener('click', function() {
+            if (splitFiles.length === 0) return;
+            
+            // 显示提示
+            alert(`将开始下载 ${splitFiles.length} 个文件，可能会有多个下载提示窗口`);
+            
+            // 逐个下载文件，添加延迟避免浏览器限制
+            splitFiles.forEach((file, index) => {
+                setTimeout(() => {
+                    downloadFile(file);
+                }, index * 500);
+            });
+        });
+        
+        // 格式化文件大小
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+        
+        // 导航栏滚动效果
+        window.addEventListener('scroll', function() {
+            const header = document.querySelector('header');
+            if (window.scrollY > 10) {
+                header.classList.add('py-2');
+                header.classList.remove('py-4');
+            } else {
+                header.classList.add('py-4');
+                header.classList.remove('py-2');
+            }
+        });
+    </script>
+</body>
+</html>
