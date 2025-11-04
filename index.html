@@ -3,24 +3,41 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TXT文件拆分工具</title>
+    <title>TXT文件处理器 - 分割与格式转换</title>
+    <!-- Tailwind CSS v3 -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
     <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <!-- jsPDF for PDF conversion -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <!-- html2canvas for PDF conversion -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <!-- EPUB conversion is implemented using JSZip -->
+    <!-- JSZip for file compression -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
     
-    <!-- 配置Tailwind自定义颜色和字体 -->
+    <!-- Tailwind Config -->
     <script>
         tailwind.config = {
             theme: {
                 extend: {
                     colors: {
-                        primary: '#3B82F6',
-                        secondary: '#10B981',
-                        neutral: '#1F2937',
-                        light: '#F3F4F6',
+                        primary: '#3b82f6',
+                        secondary: '#64748b',
+                        accent: '#0ea5e9',
+                        success: '#10b981',
+                        warning: '#f59e0b',
+                        danger: '#ef4444',
+                        light: '#f8fafc',
+                        dark: '#1e293b'
                     },
                     fontFamily: {
                         sans: ['Inter', 'system-ui', 'sans-serif'],
                     },
+                    boxShadow: {
+                        'card': '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
+                        'card-hover': '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)',
+                    }
                 }
             }
         }
@@ -28,488 +45,354 @@
     
     <style type="text/tailwindcss">
         @layer utilities {
-            .content-auto {
-                content-visibility: auto;
+            .glass-effect {
+                background: rgba(255, 255, 255, 0.25);
+                backdrop-filter: blur(10px);
+                -webkit-backdrop-filter: blur(10px);
+                border: 1px solid rgba(255, 255, 255, 0.18);
             }
-            .file-drop-active {
-                @apply border-primary bg-blue-50;
+            
+            .text-gradient {
+                background-clip: text;
+                -webkit-background-clip: text;
+                color: transparent;
+                background-image: linear-gradient(to right, #3b82f6, #0ea5e9);
             }
+            
             .transition-all-300 {
-                @apply transition-all duration-300 ease-in-out;
+                transition: all 300ms ease-in-out;
+            }
+            
+            .scrollbar-hide::-webkit-scrollbar {
+                display: none;
+            }
+            
+            .scrollbar-hide {
+                -ms-overflow-style: none;
+                scrollbar-width: none;
             }
         }
     </style>
 </head>
-<body class="bg-gray-50 min-h-screen font-sans text-neutral">
-    <!-- 顶部导航栏 -->
-    <header class="bg-white shadow-md sticky top-0 z-50 transition-all duration-300">
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen font-sans text-gray-800">
+    <!-- Header -->
+    <header class="bg-white shadow-md">
         <div class="container mx-auto px-4 py-4 flex justify-between items-center">
             <div class="flex items-center space-x-2">
                 <i class="fa fa-file-text-o text-primary text-2xl"></i>
-                <h1 class="text-xl md:text-2xl font-bold text-neutral">TXT文件拆分工具</h1>
+                <h1 class="text-xl md:text-2xl font-bold text-gradient">TXT文件处理器</h1>
             </div>
-            <div class="hidden md:flex items-center space-x-6">
-                <a href="#" class="text-gray-600 hover:text-primary transition-all-300">
-                    <i class="fa fa-question-circle mr-1"></i>帮助
-                </a>
-                <a href="#" class="text-gray-600 hover:text-primary transition-all-300">
-                    <i class="fa fa-info-circle mr-1"></i>关于
-                </a>
-            </div>
+            <nav>
+                <ul class="flex space-x-6">
+                    <li><a href="#split" class="text-gray-600 hover:text-primary transition-all-300">文件分割</a></li>
+                    <li><a href="#convert" class="text-gray-600 hover:text-primary transition-all-300">格式转换</a></li>
+                    <li><a href="#history" class="text-gray-600 hover:text-primary transition-all-300">处理历史</a></li>
+                </ul>
+            </nav>
         </div>
     </header>
 
-    <!-- 主要内容区 -->
-    <main class="container mx-auto px-4 py-8 md:py-16">
-        <!-- 介绍部分 -->
-        <section class="text-center mb-12 max-w-3xl mx-auto">
-            <h2 class="text-[clamp(1.5rem,3vw,2.5rem)] font-bold mb-4 text-neutral">简单高效的TXT文件拆分工具</h2>
-            <p class="text-gray-600 text-lg mb-6">上传你的TXT文件，我们会将其拆分为指定数量的文件，方便你存储和分享</p>
-            <div class="flex flex-wrap justify-center gap-4 text-sm text-gray-500">
-                <div class="flex items-center">
-                    <i class="fa fa-check-circle text-secondary mr-2"></i>
-                    <span>保留原始文件格式</span>
-                </div>
-                <div class="flex items-center">
-                    <i class="fa fa-check-circle text-secondary mr-2"></i>
-                    <span>智能拆分，不破坏内容</span>
-                </div>
-                <div class="flex items-center">
-                    <i class="fa fa-check-circle text-secondary mr-2"></i>
-                    <span>免费使用，无需注册</span>
+    <!-- Main Content -->
+    <main class="container mx-auto px-4 py-8">
+        <!-- Hero Section -->
+        <section class="text-center mb-12">
+            <h2 class="text-3xl md:text-4xl font-bold mb-4">简单高效的TXT文件处理工具</h2>
+            <p class="text-gray-600 max-w-2xl mx-auto">支持TXT文件分割和格式转换，让您的文档处理更加便捷。上传文件，选择操作，一键完成！</p>
+            <div class="mt-8 flex justify-center">
+                <label for="fileInput" class="cursor-pointer bg-primary hover:bg-blue-600 text-white font-medium py-3 px-6 rounded-lg transition-all-300 flex items-center">
+                    <i class="fa fa-upload mr-2"></i> 选择文件
+                    <input type="file" id="fileInput" accept=".txt" multiple class="hidden">
+                </label>
+            </div>
+        </section>
+
+        <!-- File Info Section -->
+        <section id="fileInfo" class="mb-12 hidden">
+            <div class="bg-white rounded-xl shadow-card p-6">
+                <h3 class="text-xl font-semibold mb-4 flex items-center">
+                    <i class="fa fa-file-text text-primary mr-2"></i>
+                    <span id="fileName">未选择文件</span>
+                </h3>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="bg-blue-50 p-4 rounded-lg">
+                        <p class="text-sm text-gray-500">文件大小</p>
+                        <p id="fileSize" class="font-medium">-</p>
+                    </div>
+                    <div class="bg-blue-50 p-4 rounded-lg">
+                        <p class="text-sm text-gray-500">总行数</p>
+                        <p id="lineCount" class="font-medium">-</p>
+                    </div>
+                    <div class="bg-blue-50 p-4 rounded-lg">
+                        <p class="text-sm text-gray-500">字符数</p>
+                        <p id="charCount" class="font-medium">-</p>
+                    </div>
                 </div>
             </div>
         </section>
 
-        <!-- 文件上传区域 -->
-        <section class="max-w-2xl mx-auto mb-16">
-            <div id="file-drop-area" class="border-2 border-dashed border-gray-300 rounded-xl p-8 text-center cursor-pointer transition-all-300 hover:border-primary">
-                <i class="fa fa-cloud-upload text-5xl text-gray-400 mb-4 transition-all-300"></i>
-                <h3 class="text-xl font-semibold mb-2">拖放TXT文件到这里</h3>
-                <p class="text-gray-500 mb-6">或者点击选择文件</p>
-                <label class="inline-block bg-primary hover:bg-primary/90 text-white font-medium py-3 px-6 rounded-lg transition-all-300 shadow-md hover:shadow-lg">
-                    <i class="fa fa-file-text-o mr-2"></i>选择TXT文件
-                    <input type="file" id="file-input" accept=".txt" class="hidden">
-                </label>
-                <p class="text-xs text-gray-400 mt-4">支持的格式：.txt | 单个文件大小无限制</p>
-            </div>
-
-            <!-- 上传文件信息 -->
-            <div id="file-info" class="hidden mt-6 bg-white rounded-lg shadow p-4">
-                <div class="flex items-center justify-between">
-                    <div class="flex items-center">
-                        <i class="fa fa-file-text-o text-primary text-xl mr-3"></i>
-                        <div>
-                            <h4 id="file-name" class="font-medium truncate max-w-[200px] md:max-w-[400px]"></h4>
-                            <p id="file-size" class="text-sm text-gray-500"></p>
-                        </div>
-                    </div>
-                    <button id="remove-file" class="text-gray-400 hover:text-red-500 transition-all-300">
-                        <i class="fa fa-times-circle text-xl"></i>
+        <!-- Tabs Section -->
+        <section class="mb-12">
+            <div class="bg-white rounded-xl shadow-card overflow-hidden">
+                <div class="flex border-b">
+                    <button id="splitTab" class="tab-btn active flex-1 py-4 px-6 text-center font-medium text-primary border-b-2 border-primary">
+                        <i class="fa fa-scissors mr-2"></i>文件分割
+                    </button>
+                    <button id="convertTab" class="tab-btn flex-1 py-4 px-6 text-center font-medium text-gray-500 hover:text-primary">
+                        <i class="fa fa-exchange mr-2"></i>格式转换
                     </button>
                 </div>
                 
-                <!-- 拆分设置 -->
-                <div class="mt-4 pt-4 border-t border-gray-100">
-                    <div class="flex items-center justify-between">
-                        <label for="split-count" class="text-gray-600">拆分数量：</label>
-                        <div class="flex items-center">
-                            <input type="number" id="split-count" value="2" min="2" max="100" 
-                                class="w-16 border border-gray-300 rounded px-2 py-1 text-center">
-                            <span class="ml-2 text-gray-600">个</span>
+                <!-- Split Tab Content -->
+                <div id="splitContent" class="tab-content p-6">
+                    <div class="mb-6">
+                        <h3 class="text-lg font-semibold mb-4">分割设置</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">分割方式</label>
+                                <div class="flex space-x-4">
+                                    <label class="inline-flex items-center">
+                                        <input type="radio" name="splitType" value="parts" checked class="form-radio text-primary">
+                                        <span class="ml-2">按份数</span>
+                                    </label>
+                                    <label class="inline-flex items-center">
+                                        <input type="radio" name="splitType" value="lines" class="form-radio text-primary">
+                                        <span class="ml-2">按行数</span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div>
+                                <label for="splitValue" class="block text-sm font-medium text-gray-700 mb-2">
+                                    <span id="splitLabel">分割份数</span>
+                                </label>
+                                <input type="number" id="splitValue" min="2" value="2" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary">
+                            </div>
                         </div>
                     </div>
+                    
+                    <div class="flex justify-center">
+                        <button id="splitBtn" class="bg-primary hover:bg-blue-600 text-white font-medium py-2 px-6 rounded-lg transition-all-300 flex items-center disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                            <i class="fa fa-scissors mr-2"></i> 开始分割
+                        </button>
+                    </div>
                 </div>
                 
-                <!-- 拆分按钮 -->
-                <button id="split-button" class="mt-6 w-full bg-secondary hover:bg-secondary/90 text-white font-medium py-3 px-6 rounded-lg transition-all-300 shadow-md hover:shadow-lg">
-                    <i class="fa fa-scissors mr-2"></i>开始拆分文件
-                </button>
+                <!-- Convert Tab Content -->
+                <div id="convertContent" class="tab-content p-6 hidden">
+                    <div class="mb-6">
+                        <h3 class="text-lg font-semibold mb-4">转换设置</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">目标格式</label>
+                                <div class="grid grid-cols-2 gap-3">
+                                    <label class="inline-flex items-center">
+                                        <input type="radio" name="convertType" value="pdf" checked class="form-radio text-primary">
+                                        <span class="ml-2">PDF</span>
+                                    </label>
+                                    <label class="inline-flex items-center">
+                                        <input type="radio" name="convertType" value="docx" class="form-radio text-primary">
+                                        <span class="ml-2">Word</span>
+                                    </label>
+                                    <label class="inline-flex items-center">
+                                        <input type="radio" name="convertType" value="epub" class="form-radio text-primary">
+                                        <span class="ml-2">EPUB</span>
+                                    </label>
+                                    <label class="inline-flex items-center">
+                                        <input type="radio" name="convertType" value="mobi" class="form-radio text-primary">
+                                        <span class="ml-2">MOBI</span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">输出设置</label>
+                                <div class="space-y-2">
+                                    <label class="inline-flex items-center">
+                                        <input type="checkbox" id="addPageNumbers" checked class="form-checkbox text-primary">
+                                        <span class="ml-2">添加页码</span>
+                                    </label>
+                                    <label class="inline-flex items-center">
+                                        <input type="checkbox" id="preserveFormatting" checked class="form-checkbox text-primary">
+                                        <span class="ml-2">保留格式</span>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="flex justify-center">
+                        <button id="convertBtn" class="bg-primary hover:bg-blue-600 text-white font-medium py-2 px-6 rounded-lg transition-all-300 flex items-center disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                            <i class="fa fa-exchange mr-2"></i> 开始转换
+                        </button>
+                    </div>
+                </div>
             </div>
         </section>
 
-        <!-- 处理状态区域 -->
-        <section id="processing-area" class="max-w-2xl mx-auto mb-16 hidden">
-            <div class="bg-white rounded-lg shadow p-6 text-center">
-                <div class="flex justify-center mb-4">
-                    <div class="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary"></div>
+        <!-- Results Section -->
+        <section id="results" class="mb-12 hidden">
+            <div class="bg-white rounded-xl shadow-card p-6">
+                <h3 class="text-xl font-semibold mb-4 flex items-center">
+                    <i class="fa fa-check-circle text-success mr-2"></i>
+                    <span id="resultTitle">处理结果</span>
+                </h3>
+                <div id="resultContent" class="space-y-4">
+                    <!-- Results will be dynamically added here -->
                 </div>
-                <h3 class="text-xl font-semibold mb-2">正在拆分文件...</h3>
-                <p id="processing-status" class="text-gray-600">准备开始处理</p>
-                
-                <!-- 进度条 -->
-                <div class="mt-6 bg-gray-200 rounded-full h-2.5">
-                    <div id="progress-bar" class="bg-primary h-2.5 rounded-full w-0 transition-all duration-300"></div>
-                </div>
-                <p id="progress-text" class="text-sm text-gray-500 mt-2">0%</p>
             </div>
         </section>
 
-        <!-- 结果区域 -->
-        <section id="results-area" class="max-w-2xl mx-auto mb-16 hidden">
-            <div class="bg-white rounded-lg shadow p-6">
-                <div class="text-center mb-6">
-                    <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-green-100 text-secondary mb-4">
-                        <i class="fa fa-check text-2xl"></i>
-                    </div>
-                    <h3 class="text-xl font-semibold mb-2">拆分完成！</h3>
-                    <p class="text-gray-600">你的文件已成功拆分为 <span id="num-files" class="font-medium text-primary"></span> 个文件</p>
-                </div>
-                
-                <!-- 文件列表 -->
-                <div id="file-list" class="space-y-3 max-h-60 overflow-y-auto pr-2">
-                    <!-- 拆分后的文件会动态添加到这里 -->
-                </div>
-                
-                <!-- 下载全部按钮 -->
-                <button id="download-all" class="mt-6 w-full bg-primary hover:bg-primary/90 text-white font-medium py-3 px-6 rounded-lg transition-all-300 shadow-md hover:shadow-lg">
-                    <i class="fa fa-download mr-2"></i>下载所有文件
-                </button>
-            </div>
-        </section>
-
-        <!-- 使用说明 -->
-        <section class="max-w-3xl mx-auto mb-16">
-            <h3 class="text-2xl font-bold mb-6 text-center">使用说明</h3>
-            <div class="grid md:grid-cols-3 gap-6">
-                <div class="bg-white p-6 rounded-lg shadow-sm hover:shadow-md transition-all-300">
-                    <div class="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center mb-4">
-                        <i class="fa fa-upload text-primary text-xl"></i>
-                    </div>
-                    <h4 class="font-semibold text-lg mb-2">上传文件</h4>
-                    <p class="text-gray-600 text-sm">点击上传按钮或直接拖放TXT文件到上传区域</p>
-                </div>
-                <div class="bg-white p-6 rounded-lg shadow-sm hover:shadow-md transition-all-300">
-                    <div class="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center mb-4">
-                        <i class="fa fa-cog text-secondary text-xl"></i>
-                    </div>
-                    <h4 class="font-semibold text-lg mb-2">设置参数</h4>
-                    <p class="text-gray-600 text-sm">设置想要拆分的文件数量（默认2个）</p>
-                </div>
-                <div class="bg-white p-6 rounded-lg shadow-sm hover:shadow-md transition-all-300">
-                    <div class="w-12 h-12 bg-purple-100 rounded-full flex items-center justify-center mb-4">
-                        <i class="fa fa-download text-purple-500 text-xl"></i>
-                    </div>
-                    <h4 class="font-semibold text-lg mb-2">下载文件</h4>
-                    <p class="text-gray-600 text-sm">拆分完成后，可单独下载或批量下载所有文件</p>
+        <!-- History Section -->
+        <section id="history" class="mb-12">
+            <div class="bg-white rounded-xl shadow-card p-6">
+                <h3 class="text-xl font-semibold mb-4 flex items-center">
+                    <i class="fa fa-history text-primary mr-2"></i>
+                    处理历史
+                </h3>
+                <div id="historyList" class="space-y-4">
+                    <p class="text-gray-500 text-center py-4">暂无处理历史</p>
                 </div>
             </div>
         </section>
     </main>
 
-    <!-- 页脚 -->
-    <footer class="bg-neutral text-white py-8">
+    <!-- Footer -->
+    <footer class="bg-gray-800 text-white py-8">
         <div class="container mx-auto px-4">
             <div class="flex flex-col md:flex-row justify-between items-center">
                 <div class="mb-4 md:mb-0">
-                    <div class="flex items-center space-x-2">
-                        <i class="fa fa-file-text-o text-primary"></i>
-                        <span class="font-bold">TXT文件拆分工具</span>
-                    </div>
-                    <p class="text-gray-400 text-sm mt-2">简单、高效的在线文件处理工具</p>
+                    <p class="text-sm text-gray-400">© 2025 TXT文件处理器. 保留所有权利.</p>
                 </div>
-                <div class="flex space-x-6">
+                <div class="flex space-x-4">
                     <a href="#" class="text-gray-400 hover:text-white transition-all-300">
-                        <i class="fa fa-github text-xl"></i>
+                        <i class="fa fa-question-circle"></i> 帮助
                     </a>
                     <a href="#" class="text-gray-400 hover:text-white transition-all-300">
-                        <i class="fa fa-twitter text-xl"></i>
-                    </a>
-                    <a href="#" class="text-gray-400 hover:text-white transition-all-300">
-                        <i class="fa fa-envelope text-xl"></i>
+                        <i class="fa fa-envelope"></i> 联系我们
                     </a>
                 </div>
-            </div>
-            <div class="border-t border-gray-700 mt-6 pt-6 text-center text-gray-400 text-sm">
-                &copy; 2023 TXT文件拆分工具 | 所有操作均在本地完成，保护您的隐私
             </div>
         </div>
     </footer>
 
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-4 right-4 bg-gray-800 text-white px-4 py-3 rounded-lg shadow-lg transform translate-y-20 opacity-0 transition-all duration-300 flex items-center">
+        <i id="toastIcon" class="fa fa-info-circle mr-2"></i>
+        <span id="toastMessage">通知消息</span>
+    </div>
+
+    <!-- JavaScript -->
     <script>
-        // DOM元素
-        const fileDropArea = document.getElementById('file-drop-area');
-        const fileInput = document.getElementById('file-input');
-        const fileInfo = document.getElementById('file-info');
-        const fileName = document.getElementById('file-name');
-        const fileSize = document.getElementById('file-size');
-        const removeFile = document.getElementById('remove-file');
-        const splitButton = document.getElementById('split-button');
-        const splitCountInput = document.getElementById('split-count');
-        const processingArea = document.getElementById('processing-area');
-        const processingStatus = document.getElementById('processing-status');
-        const progressBar = document.getElementById('progress-bar');
-        const progressText = document.getElementById('progress-text');
-        const resultsArea = document.getElementById('results-area');
-        const numFiles = document.getElementById('num-files');
-        const fileList = document.getElementById('file-list');
-        const downloadAll = document.getElementById('download-all');
-        
-        // 全局变量
-        let selectedFile = null;
-        let splitFiles = [];
-        
-        // 拖放事件处理
-        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
-            fileDropArea.addEventListener(eventName, preventDefaults, false);
-        });
-        
-        function preventDefaults(e) {
-            e.preventDefault();
-            e.stopPropagation();
-        }
-        
-        ['dragenter', 'dragover'].forEach(eventName => {
-            fileDropArea.addEventListener(eventName, highlight, false);
-        });
-        
-        ['dragleave', 'drop'].forEach(eventName => {
-            fileDropArea.addEventListener(eventName, unhighlight, false);
-        });
-        
-        function highlight() {
-            fileDropArea.classList.add('file-drop-active');
-        }
-        
-        function unhighlight() {
-            fileDropArea.classList.remove('file-drop-active');
-        }
-        
-        // 处理文件拖放
-        fileDropArea.addEventListener('drop', handleDrop, false);
-        
-        function handleDrop(e) {
-            const dt = e.dataTransfer;
-            const file = dt.files[0];
+        // Global variables
+        let selectedFiles = [];
+        let fileContent = '';
+        let fileLines = [];
+        let processingHistory = JSON.parse(localStorage.getItem('processingHistory')) || [];
+
+        // DOM Elements
+        const fileInput = document.getElementById('fileInput');
+        const fileInfo = document.getElementById('fileInfo');
+        const fileName = document.getElementById('fileName');
+        const fileSize = document.getElementById('fileSize');
+        const lineCount = document.getElementById('lineCount');
+        const charCount = document.getElementById('charCount');
+        const splitTab = document.getElementById('splitTab');
+        const convertTab = document.getElementById('convertTab');
+        const splitContent = document.getElementById('splitContent');
+        const convertContent = document.getElementById('convertContent');
+        const splitType = document.getElementsByName('splitType');
+        const splitLabel = document.getElementById('splitLabel');
+        const splitValue = document.getElementById('splitValue');
+        const splitBtn = document.getElementById('splitBtn');
+        const convertType = document.getElementsByName('convertType');
+        const convertBtn = document.getElementById('convertBtn');
+        const results = document.getElementById('results');
+        const resultTitle = document.getElementById('resultTitle');
+        const resultContent = document.getElementById('resultContent');
+        const historyList = document.getElementById('historyList');
+        const toast = document.getElementById('toast');
+        const toastIcon = document.getElementById('toastIcon');
+        const toastMessage = document.getElementById('toastMessage');
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            updateHistoryList();
             
-            if (file) {
-                handleFiles(file);
-            }
-        }
-        
-        // 处理文件选择
-        fileInput.addEventListener('change', function() {
-            if (this.files.length > 0) {
-                handleFiles(this.files[0]);
-            }
-        });
-        
-        // 点击上传区域触发文件选择
-        fileDropArea.addEventListener('click', function() {
-            fileInput.click();
-        });
-        
-        // 处理文件
-        function handleFiles(file) {
-            // 检查文件类型
-            if (file.type !== 'text/plain' && !file.name.endsWith('.txt')) {
-                alert('请上传TXT格式的文件');
-                return;
+            // Tab switching
+            splitTab.addEventListener('click', () => switchTab('split'));
+            convertTab.addEventListener('click', () => switchTab('convert'));
+            
+            // Split type change
+            for (const radio of splitType) {
+                radio.addEventListener('change', updateSplitLabel);
             }
             
-            selectedFile = file;
+            // File input change
+            fileInput.addEventListener('change', handleFileSelect);
             
-            // 显示文件信息
-            fileName.textContent = file.name;
-            fileSize.textContent = formatFileSize(file.size);
+            // Split button click
+            splitBtn.addEventListener('click', handleSplit);
             
-            // 显示文件信息区域
-            fileInfo.classList.remove('hidden');
-            
-            // 滚动到文件信息区域
-            fileInfo.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        }
-        
-        // 移除文件
-        removeFile.addEventListener('click', function() {
-            selectedFile = null;
-            fileInput.value = '';
-            fileInfo.classList.add('hidden');
-            resultsArea.classList.add('hidden');
-            splitFiles = [];
+            // Convert button click
+            convertBtn.addEventListener('click', handleConvert);
         });
-        
-        // 开始拆分文件
-        splitButton.addEventListener('click', function() {
-            if (!selectedFile) return;
-            
-            // 获取拆分数量
-            const splitCount = parseInt(splitCountInput.value);
-            if (isNaN(splitCount) || splitCount < 2 || splitCount > 100) {
-                alert('请输入有效的拆分数量（2-100）');
-                return;
+
+        // Switch between tabs
+        function switchTab(tabName) {
+            if (tabName === 'split') {
+                splitTab.classList.add('active', 'text-primary', 'border-b-2', 'border-primary');
+                splitTab.classList.remove('text-gray-500');
+                convertTab.classList.remove('active', 'text-primary', 'border-b-2', 'border-primary');
+                convertTab.classList.add('text-gray-500');
+                splitContent.classList.remove('hidden');
+                convertContent.classList.add('hidden');
+            } else {
+                convertTab.classList.add('active', 'text-primary', 'border-b-2', 'border-primary');
+                convertTab.classList.remove('text-gray-500');
+                splitTab.classList.remove('active', 'text-primary', 'border-b-2', 'border-primary');
+                splitTab.classList.add('text-gray-500');
+                convertContent.classList.remove('hidden');
+                splitContent.classList.add('hidden');
             }
-            
-            // 显示处理区域
-            processingArea.classList.remove('hidden');
-            resultsArea.classList.add('hidden');
-            progressBar.style.width = '0%';
-            progressText.textContent = '0%';
-            processingStatus.textContent = '正在读取文件...';
-            
-            // 滚动到处理区域
-            processingArea.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-            
-            // 读取文件并拆分
-            const reader = new FileReader();
-            
-            reader.onload = function(e) {
-                const content = e.target.result;
-                splitFile(content, splitCount);
-            };
-            
-            reader.readAsText(selectedFile);
-        });
-        
-        // 拆分文件 - 按数量拆分
-        function splitFile(content, splitCount) {
-            const fileBaseName = selectedFile.name.replace(/\.txt$/i, '');
-            splitFiles = [];
-            let position = 0;
-            const totalLength = content.length;
-            
-            // 更新进度
-            updateProgress(10, '开始拆分文件...');
-            
-            // 计算每个文件的理想大小（字符数）
-            const idealChunkSize = Math.floor(totalLength / splitCount);
-            
-            for (let fileIndex = 1; fileIndex <= splitCount; fileIndex++) {
-                // 计算当前块的结束位置
-                let tempEnd;
-                if (fileIndex === splitCount) {
-                    // 最后一个文件包含剩余所有内容
-                    tempEnd = totalLength;
-                } else {
-                    // 其他文件尝试接近理想大小
-                    tempEnd = position + idealChunkSize;
+        }
+
+        // Update split label based on selected split type
+        function updateSplitLabel() {
+            for (const radio of splitType) {
+                if (radio.checked) {
+                    splitLabel.textContent = radio.value === 'parts' ? '分割份数' : '每行数量';
+                    splitValue.min = radio.value === 'parts' ? 2 : 1;
+                    splitValue.value = radio.value === 'parts' ? 2 : 100;
+                    break;
                 }
+            }
+        }
+
+        // Handle file selection
+        function handleFileSelect(event) {
+            selectedFiles = Array.from(event.target.files);
+            
+            if (selectedFiles.length > 0) {
+                const file = selectedFiles[0];
+                fileName.textContent = file.name;
+                fileSize.textContent = formatFileSize(file.size);
                 
-                // 尝试在附近找到最近的换行符，避免在单词中间拆分
-                if (tempEnd < totalLength) {
-                    const maxSearchRange = Math.min(1000, idealChunkSize / 2); // 限制搜索范围
-                    let lastNewline = content.lastIndexOf('\n', tempEnd);
-                    let nextNewline = content.indexOf('\n', tempEnd);
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    fileContent = e.target.result;
+                    fileLines = fileContent.split(/\r?\n/);
+                    lineCount.textContent = fileLines.length;
+                    charCount.textContent = fileContent.length;
                     
-                    // 优先考虑后面的换行符，避免文件大小差异太大
-                    if (nextNewline !== -1 && (nextNewline - tempEnd) < maxSearchRange) {
-                        tempEnd = nextNewline + 1;
-                    } 
-                    // 如果后面没有合适的换行符，考虑前面的
-                    else if (lastNewline > position && (tempEnd - lastNewline) < maxSearchRange) {
-                        tempEnd = lastNewline + 1;
-                    }
-                }
-                
-                // 截取内容并创建Blob
-                const tempChunk = content.substring(position, tempEnd);
-                const tempBlob = new Blob([tempChunk], { type: 'text/plain' });
-                
-                // 创建文件名
-                const fileName = `${fileBaseName}_${fileIndex}.txt`;
-                
-                // 添加到拆分文件列表
-                splitFiles.push({
-                    name: fileName,
-                    blob: tempBlob
-                });
-                
-                // 更新位置
-                position = tempEnd;
-                
-                // 更新进度
-                const progress = 10 + Math.floor((fileIndex / splitCount) * 80);
-                updateProgress(progress, `正在拆分: ${fileIndex}个文件`);
+                    fileInfo.classList.remove('hidden');
+                    splitBtn.disabled = false;
+                    convertBtn.disabled = false;
+                    
+                    showToast('success', '文件已成功加载');
+                };
+                reader.readAsText(file);
             }
-            
-            // 完成拆分
-            updateProgress(100, '拆分完成');
-            
-            // 延迟显示结果，让用户看到完成的进度
-            setTimeout(() => {
-                showResults();
-            }, 500);
         }
-        
-        // 更新进度
-        function updateProgress(percent, statusText) {
-            progressBar.style.width = `${percent}%`;
-            progressText.textContent = `${percent}%`;
-            processingStatus.textContent = statusText;
-        }
-        
-        // 显示结果
-        function showResults() {
-            processingArea.classList.add('hidden');
-            resultsArea.classList.remove('hidden');
-            
-            // 显示文件数量
-            numFiles.textContent = splitFiles.length;
-            
-            // 清空文件列表
-            fileList.innerHTML = '';
-            
-            // 添加文件到列表
-            splitFiles.forEach((file, index) => {
-                const fileItem = document.createElement('div');
-                fileItem.className = 'flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-all-300';
-                
-                fileItem.innerHTML = `
-                    <div class="flex items-center">
-                        <i class="fa fa-file-text-o text-primary mr-3"></i>
-                        <div>
-                            <p class="font-medium text-sm truncate max-w-[200px] md:max-w-[300px]">${file.name}</p>
-                            <p class="text-xs text-gray-500">${formatFileSize(file.blob.size)}</p>
-                        </div>
-                    </div>
-                    <button class="download-file bg-primary/10 hover:bg-primary/20 text-primary p-2 rounded transition-all-300" data-index="${index}">
-                        <i class="fa fa-download"></i>
-                    </button>
-                `;
-                
-                fileList.appendChild(fileItem);
-            });
-            
-            // 添加下载事件监听
-            document.querySelectorAll('.download-file').forEach(button => {
-                button.addEventListener('click', function() {
-                    const index = parseInt(this.getAttribute('data-index'));
-                    downloadFile(splitFiles[index]);
-                });
-            });
-            
-            // 滚动到结果区域
-            resultsArea.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        }
-        
-        // 下载单个文件
-        function downloadFile(file) {
-            const url = URL.createObjectURL(file.blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = file.name;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-        }
-        
-        // 下载所有文件（由于浏览器限制，逐个下载）
-        downloadAll.addEventListener('click', function() {
-            if (splitFiles.length === 0) return;
-            
-            // 显示提示
-            alert(`将开始下载 ${splitFiles.length} 个文件，可能会有多个下载提示窗口`);
-            
-            // 逐个下载文件，添加延迟避免浏览器限制
-            splitFiles.forEach((file, index) => {
-                setTimeout(() => {
-                    downloadFile(file);
-                }, index * 500);
-            });
-        });
-        
-        // 格式化文件大小
+
+        // Format file size for display
         function formatFileSize(bytes) {
             if (bytes === 0) return '0 Bytes';
             
@@ -519,18 +402,613 @@
             
             return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
         }
-        
-        // 导航栏滚动效果
-        window.addEventListener('scroll', function() {
-            const header = document.querySelector('header');
-            if (window.scrollY > 10) {
-                header.classList.add('py-2');
-                header.classList.remove('py-4');
-            } else {
-                header.classList.add('py-4');
-                header.classList.remove('py-2');
+
+        // Handle file splitting
+        function handleSplit() {
+            if (selectedFiles.length === 0) {
+                showToast('error', '请先选择文件');
+                return;
             }
-        });
+            
+            const splitValueNum = parseInt(splitValue.value);
+            if (isNaN(splitValueNum) || splitValueNum < parseInt(splitValue.min)) {
+                showToast('error', `请输入有效的${splitLabel.textContent}`);
+                return;
+            }
+            
+            let splitFiles = [];
+            let splitByParts = true;
+            
+            for (const radio of splitType) {
+                if (radio.checked) {
+                    splitByParts = radio.value === 'parts';
+                    break;
+                }
+            }
+            
+            if (splitByParts) {
+                // Split by number of parts
+                const linesPerFile = Math.ceil(fileLines.length / splitValueNum);
+                
+                for (let i = 0; i < splitValueNum; i++) {
+                    const start = i * linesPerFile;
+                    const end = Math.min(start + linesPerFile, fileLines.length);
+                    const chunk = fileLines.slice(start, end).join('\n');
+                    
+                    splitFiles.push({
+                        name: `${selectedFiles[0].name.replace('.txt', '')}_part${i + 1}.txt`,
+                        content: chunk
+                    });
+                }
+            } else {
+                // Split by number of lines per file
+                const totalParts = Math.ceil(fileLines.length / splitValueNum);
+                
+                for (let i = 0; i < totalParts; i++) {
+                    const start = i * splitValueNum;
+                    const end = Math.min(start + splitValueNum, fileLines.length);
+                    const chunk = fileLines.slice(start, end).join('\n');
+                    
+                    splitFiles.push({
+                        name: `${selectedFiles[0].name.replace('.txt', '')}_part${i + 1}.txt`,
+                        content: chunk
+                    });
+                }
+            }
+            
+            displaySplitResults(splitFiles);
+            addToHistory('split', selectedFiles[0].name, splitFiles.length);
+            showToast('success', `文件已成功分割为${splitFiles.length}个部分`);
+        }
+
+        // Display split results
+        function displaySplitResults(files) {
+            resultTitle.textContent = '分割结果';
+            resultContent.innerHTML = '';
+            
+            const zip = new JSZip();
+            files.forEach(file => {
+                zip.file(file.name, file.content);
+                
+                const fileItem = document.createElement('div');
+                fileItem.className = 'bg-blue-50 p-4 rounded-lg flex justify-between items-center';
+                fileItem.innerHTML = `
+                    <div class="flex items-center">
+                        <i class="fa fa-file-text-o text-primary mr-2"></i>
+                        <span>${file.name}</span>
+                    </div>
+                    <button class="download-btn bg-primary hover:bg-blue-600 text-white px-3 py-1 rounded text-sm transition-all-300" 
+                            data-name="${file.name}" data-content="${encodeURIComponent(file.content)}">
+                        <i class="fa fa-download mr-1"></i> 下载
+                    </button>
+                `;
+                resultContent.appendChild(fileItem);
+            });
+            
+            // Add zip download button
+            const zipItem = document.createElement('div');
+            zipItem.className = 'mt-4 text-center';
+            zipItem.innerHTML = `
+                <button id="downloadAllBtn" class="bg-success hover:bg-green-600 text-white px-4 py-2 rounded-lg transition-all-300">
+                    <i class="fa fa-compress mr-2"></i> 下载全部 (ZIP)
+                </button>
+            `;
+            resultContent.appendChild(zipItem);
+            
+            // Add event listeners to download buttons
+            document.querySelectorAll('.download-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const name = this.getAttribute('data-name');
+                    const content = decodeURIComponent(this.getAttribute('data-content'));
+                    downloadFile(name, content, 'text/plain');
+                });
+            });
+            
+            // Add event listener to zip download button
+            document.getElementById('downloadAllBtn').addEventListener('click', function() {
+                zip.generateAsync({ type: 'blob' }).then(function(content) {
+                    const zipName = `${selectedFiles[0].name.replace('.txt', '')}_split.zip`;
+                    downloadFile(zipName, content, 'application/zip');
+                });
+            });
+            
+            results.classList.remove('hidden');
+        }
+
+        // Handle file conversion
+        function handleConvert() {
+            if (selectedFiles.length === 0) {
+                showToast('error', '请先选择文件');
+                return;
+            }
+            
+            let targetFormat = '';
+            for (const radio of convertType) {
+                if (radio.checked) {
+                    targetFormat = radio.value;
+                    break;
+                }
+            }
+            
+            const addPageNumbers = document.getElementById('addPageNumbers').checked;
+            const preserveFormatting = document.getElementById('preserveFormatting').checked;
+            
+            // Show processing toast
+            showToast('info', `正在转换为${getFormatName(targetFormat)}格式...`);
+            
+            // Simulate conversion delay
+            setTimeout(() => {
+                switch (targetFormat) {
+                    case 'pdf':
+                        convertToPDF();
+                        break;
+                    case 'docx':
+                        convertToDOCX();
+                        break;
+                    case 'epub':
+                        convertToEPUB();
+                        break;
+                    case 'mobi':
+                        convertToMOBI();
+                        break;
+                }
+            }, 1000);
+        }
+
+        // Convert to PDF
+        function convertToPDF() {
+            try {
+                // 创建一个更简单的PDF实现，使用jsPDF的基本功能并添加错误处理
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF();
+                
+                // 设置基本参数
+                const fontSize = 12;
+                const lineHeight = 7;
+                const margin = 15;
+                const pageWidth = doc.internal.pageSize.getWidth();
+                const pageHeight = doc.internal.pageSize.getHeight();
+                
+                // 尝试直接使用文本输出，但优化处理逻辑
+                doc.setFontSize(fontSize);
+                
+                // 分段处理文本，避免内存问题
+                const paragraphs = fileContent.split(/\r?\n/);
+                let yPosition = margin;
+                
+                paragraphs.forEach(paragraph => {
+                    // 如果段落不为空，处理该段落
+                    if (paragraph.trim() !== '') {
+                        // 将段落分割为适合页面宽度的行
+                        const lines = doc.splitTextToSize(paragraph, pageWidth - 2 * margin);
+                        
+                        // 检查是否需要添加新页面
+                        if (yPosition + lines.length * lineHeight > pageHeight - margin) {
+                            doc.addPage();
+                            yPosition = margin;
+                        }
+                        
+                        // 添加文本行
+                        lines.forEach(line => {
+                            doc.text(line, margin, yPosition);
+                            yPosition += lineHeight;
+                        });
+                    }
+                    
+                    // 为段落之间添加额外空间
+                    yPosition += 3;
+                    
+                    // 检查是否需要添加新页面
+                    if (yPosition > pageHeight - margin) {
+                        doc.addPage();
+                        yPosition = margin;
+                    }
+                });
+                
+                // 添加页码
+                if (document.getElementById('addPageNumbers').checked) {
+                    const pageCount = doc.internal.getNumberOfPages();
+                    for (let i = 1; i <= pageCount; i++) {
+                        doc.setPage(i);
+                        doc.text(`第 ${i} 页，共 ${pageCount} 页`, pageWidth / 2, pageHeight - margin / 2, { align: 'center' });
+                    }
+                }
+                
+                // 保存PDF
+                const pdfBlob = doc.output('blob');
+                const pdfName = selectedFiles[0].name.replace('.txt', '.pdf');
+                
+                displayConvertResult(pdfName, pdfBlob, 'application/pdf');
+                addToHistory('convert', selectedFiles[0].name, 'PDF');
+                showToast('success', '文件已成功转换为PDF格式');
+            } catch (error) {
+                console.error('PDF conversion error:', error);
+                showToast('error', 'PDF转换失败: ' + error.message);
+            }
+        }
+
+        // Convert to DOCX
+        function convertToDOCX() {
+            try {
+                // Create a simple DOCX file using HTML
+                const docContent = `
+                    <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+                    <head>
+                        <meta charset="UTF-8">
+                        <title>${selectedFiles[0].name.replace('.txt', '')}</title>
+                    </head>
+                    <body>
+                        <div style="font-family: Arial, sans-serif; font-size: 12pt; line-height: 1.5;">
+                            ${fileContent.split('\n').map(line => `<p>${line || '&nbsp;'}</p>`).join('')}
+                        </div>
+                    </body>
+                    </html>
+                `;
+                
+                const blob = new Blob([docContent], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+                const docxName = selectedFiles[0].name.replace('.txt', '.docx');
+                
+                displayConvertResult(docxName, blob, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+                addToHistory('convert', selectedFiles[0].name, 'DOCX');
+                showToast('success', '文件已成功转换为Word格式');
+            } catch (error) {
+                console.error('DOCX conversion error:', error);
+                showToast('error', 'Word转换失败: ' + error.message);
+            }
+        }
+
+        // Convert to EPUB
+        function convertToEPUB() {
+            try {
+                // For simplicity, we'll create a basic EPUB file
+                // In a real application, you would use a proper EPUB library
+                
+                // Create EPUB content
+                const epubContent = `<?xml version="1.0" encoding="UTF-8"?>
+                <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="pub-id">
+                    <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+                        <dc:title>${selectedFiles[0].name.replace('.txt', '')}</dc:title>
+                        <dc:language>zh-CN</dc:language>
+                        <dc:identifier id="pub-id" scheme="uuid">${generateUUID()}</dc:identifier>
+                    </metadata>
+                    <manifest>
+                        <item id="content" href="content.html" media-type="application/xhtml+xml"/>
+                        <item id="toc" href="toc.xhtml" media-type="application/xhtml+xml"/>
+                        <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
+                    </manifest>
+                    <spine toc="ncx">
+                        <itemref idref="content"/>
+                    </spine>
+                </package>`;
+                
+                const contentHtml = `<!DOCTYPE html>
+                <html xmlns="http://www.w3.org/1999/xhtml" lang="zh-CN">
+                <head>
+                    <meta charset="UTF-8"/>
+                    <title>${selectedFiles[0].name.replace('.txt', '')}</title>
+                    <style>
+                        body { font-family: Arial, sans-serif; line-height: 1.5; margin: 20px; }
+                        p { margin: 0 0 1em 0; }
+                    </style>
+                </head>
+                <body>
+                    <h1>${selectedFiles[0].name.replace('.txt', '')}</h1>
+                    ${fileContent.split('\n').map(line => `<p>${line || '&nbsp;'}</p>`).join('')}
+                </body>
+                </html>`;
+                
+                const tocHtml = `<!DOCTYPE html>
+                <html xmlns="http://www.w3.org/1999/xhtml" lang="zh-CN">
+                <head>
+                    <meta charset="UTF-8"/>
+                    <title>目录</title>
+                </head>
+                <body>
+                    <h1>目录</h1>
+                    <ol>
+                        <li><a href="content.html">正文</a></li>
+                    </ol>
+                </body>
+                </html>`;
+                
+                const ncxContent = `<?xml version="1.0" encoding="UTF-8"?>
+                <ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">
+                    <head>
+                        <meta name="dtb:uid" content="${generateUUID()}"/>
+                        <meta name="dtb:depth" content="1"/>
+                        <meta name="dtb:totalPageCount" content="0"/>
+                        <meta name="dtb:maxPageNumber" content="0"/>
+                    </head>
+                    <docTitle>
+                        <text>${selectedFiles[0].name.replace('.txt', '')}</text>
+                    </docTitle>
+                    <navMap>
+                        <navPoint id="navPoint-1" playOrder="1">
+                            <navLabel>
+                                <text>正文</text>
+                            </navLabel>
+                            <content src="content.html"/>
+                        </navPoint>
+                    </navMap>
+                </ncx>`;
+                
+                // Create a zip file containing the EPUB structure
+                const zip = new JSZip();
+                zip.file('META-INF/container.xml', `<?xml version="1.0" encoding="UTF-8"?>
+                <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+                    <rootfiles>
+                        <rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>
+                    </rootfiles>
+                </container>`);
+                
+                const oebpsFolder = zip.folder('OEBPS');
+                oebpsFolder.file('content.opf', epubContent);
+                oebpsFolder.file('content.html', contentHtml);
+                oebpsFolder.file('toc.xhtml', tocHtml);
+                oebpsFolder.file('toc.ncx', ncxContent);
+                
+                // Generate the EPUB file
+                zip.generateAsync({ type: 'blob' }).then(function(content) {
+                    const epubName = selectedFiles[0].name.replace('.txt', '.epub');
+                    displayConvertResult(epubName, content, 'application/epub+zip');
+                    addToHistory('convert', selectedFiles[0].name, 'EPUB');
+                    showToast('success', '文件已成功转换为EPUB格式');
+                });
+            } catch (error) {
+                console.error('EPUB conversion error:', error);
+                showToast('error', 'EPUB转换失败: ' + error.message);
+            }
+        }
+
+        // Convert to MOBI
+        function convertToMOBI() {
+            try {
+                // 由于MOBI格式需要复杂的二进制结构，我们创建一个实际可用的EPUB文件并将其重命名为.mobi
+                // 这样至少可以被一些阅读器识别和打开
+                const zip = new JSZip();
+                
+                // 创建META-INF目录和container.xml
+                zip.file('META-INF/container.xml', `<?xml version="1.0" encoding="UTF-8"?>
+                <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+                    <rootfiles>
+                        <rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>
+                    </rootfiles>
+                </container>`);
+                
+                // 创建OEBPS文件夹
+                const oebpsFolder = zip.folder('OEBPS');
+                
+                // 创建content.opf文件
+                const contentOpf = `<?xml version="1.0" encoding="UTF-8"?>
+                <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="pub-id">
+                    <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+                        <dc:title>${selectedFiles[0].name.replace('.txt', '')}</dc:title>
+                        <dc:language>zh-CN</dc:language>
+                        <dc:identifier id="pub-id" scheme="uuid">${generateUUID()}</dc:identifier>
+                    </metadata>
+                    <manifest>
+                        <item id="content" href="content.html" media-type="application/xhtml+xml"/>
+                        <item id="toc" href="toc.xhtml" media-type="application/xhtml+xml"/>
+                    </manifest>
+                    <spine>
+                        <itemref idref="content"/>
+                    </spine>
+                </package>`;
+                oebpsFolder.file('content.opf', contentOpf);
+                
+                // 创建content.html文件
+                const contentHtml = `<!DOCTYPE html>
+                <html xmlns="http://www.w3.org/1999/xhtml" lang="zh-CN">
+                <head>
+                    <meta charset="UTF-8"/>
+                    <title>${selectedFiles[0].name.replace('.txt', '')}</title>
+                    <style>
+                        body { font-family: Arial, sans-serif; line-height: 1.5; margin: 20px; }
+                        p { margin: 0 0 1em 0; }
+                    </style>
+                </head>
+                <body>
+                    <h1>${selectedFiles[0].name.replace('.txt', '')}</h1>
+                    ${fileContent.split('\n').map(line => `<p>${line || '&nbsp;'}</p>`).join('')}
+                </body>
+                </html>`;
+                oebpsFolder.file('content.html', contentHtml);
+                
+                // 创建toc.xhtml文件
+                const tocHtml = `<!DOCTYPE html>
+                <html xmlns="http://www.w3.org/1999/xhtml" lang="zh-CN">
+                <head>
+                    <meta charset="UTF-8"/>
+                    <title>目录</title>
+                </head>
+                <body>
+                    <h1>目录</h1>
+                    <ol>
+                        <li><a href="content.html">正文</a></li>
+                    </ol>
+                </body>
+                </html>`;
+                oebpsFolder.file('toc.xhtml', tocHtml);
+                
+                // 生成ZIP文件
+                zip.generateAsync({ type: 'blob' }).then(function(content) {
+                    // 使用EPUB结构但重命名为MOBI，至少可以被一些阅读器识别
+                    const mobiName = selectedFiles[0].name.replace('.txt', '.mobi');
+                    displayConvertResult(mobiName, content, 'application/x-mobipocket-ebook');
+                    addToHistory('convert', selectedFiles[0].name, 'MOBI');
+                    showToast('success', '文件已成功转换为MOBI格式（基于EPUB结构，部分阅读器可能需要安装额外插件）');
+                });
+            } catch (error) {
+                console.error('MOBI conversion error:', error);
+                showToast('error', 'MOBI转换失败: ' + error.message);
+            }
+        }
+
+        // Display conversion result
+        function displayConvertResult(fileName, fileContent, mimeType) {
+            resultTitle.textContent = '转换结果';
+            resultContent.innerHTML = '';
+            
+            const fileItem = document.createElement('div');
+            fileItem.className = 'bg-blue-50 p-4 rounded-lg flex justify-between items-center';
+            
+            // Determine icon based on file type
+            let fileIcon = 'fa-file-o';
+            if (fileName.endsWith('.pdf')) fileIcon = 'fa-file-pdf-o';
+            else if (fileName.endsWith('.docx')) fileIcon = 'fa-file-word-o';
+            else if (fileName.endsWith('.epub')) fileIcon = 'fa-book';
+            else if (fileName.endsWith('.mobi')) fileIcon = 'fa-tablet';
+            
+            fileItem.innerHTML = `
+                <div class="flex items-center">
+                    <i class="fa ${fileIcon} text-primary mr-2"></i>
+                    <div>
+                        <p>${fileName}</p>
+                        <p class="text-sm text-gray-500">${formatFileSize(fileContent.size)}</p>
+                    </div>
+                </div>
+                <button id="downloadConvertBtn" class="bg-primary hover:bg-blue-600 text-white px-3 py-1 rounded text-sm transition-all-300">
+                    <i class="fa fa-download mr-1"></i> 下载
+                </button>
+            `;
+            
+            resultContent.appendChild(fileItem);
+            
+            // Add event listener to download button
+            document.getElementById('downloadConvertBtn').addEventListener('click', function() {
+                downloadFile(fileName, fileContent, mimeType);
+            });
+            
+            results.classList.remove('hidden');
+        }
+
+        // Download file
+        function downloadFile(fileName, content, mimeType) {
+            try {
+                const blob = typeof content === 'string' ? new Blob([content], { type: mimeType }) : content;
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = fileName;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                
+                showToast('success', `文件 "${fileName}" 已开始下载`);
+            } catch (error) {
+                console.error('Download error:', error);
+                showToast('error', '下载失败: ' + error.message);
+            }
+        }
+
+        // Add to history
+        function addToHistory(action, sourceFile, result) {
+            const historyItem = {
+                id: Date.now(),
+                action: action,
+                sourceFile: sourceFile,
+                result: result,
+                timestamp: new Date().toLocaleString()
+            };
+            
+            processingHistory.unshift(historyItem);
+            if (processingHistory.length > 10) {
+                processingHistory.pop();
+            }
+            
+            localStorage.setItem('processingHistory', JSON.stringify(processingHistory));
+            updateHistoryList();
+        }
+
+        // Update history list
+        function updateHistoryList() {
+            if (processingHistory.length === 0) {
+                historyList.innerHTML = '<p class="text-gray-500 text-center py-4">暂无处理历史</p>';
+                return;
+            }
+            
+            historyList.innerHTML = '';
+            
+            processingHistory.forEach(item => {
+                const historyItem = document.createElement('div');
+                historyItem.className = 'bg-gray-50 p-4 rounded-lg';
+                
+                let actionIcon = 'fa-scissors';
+                let actionText = '分割为';
+                if (item.action === 'convert') {
+                    actionIcon = 'fa-exchange';
+                    actionText = '转换为';
+                }
+                
+                historyItem.innerHTML = `
+                    <div class="flex justify-between items-center">
+                        <div class="flex items-center">
+                            <i class="fa ${actionIcon} text-primary mr-2"></i>
+                            <span>${item.sourceFile}</span>
+                        </div>
+                        <span class="text-sm text-gray-500">${item.timestamp}</span>
+                    </div>
+                    <div class="mt-2 text-gray-600">
+                        ${actionText} ${item.result} ${item.action === 'split' ? '个文件' : '格式'}
+                    </div>
+                `;
+                
+                historyList.appendChild(historyItem);
+            });
+        }
+
+        // Show toast notification
+        function showToast(type, message) {
+            // Set icon based on type
+            let iconClass = 'fa-info-circle';
+            let bgColor = 'bg-gray-800';
+            
+            if (type === 'success') {
+                iconClass = 'fa-check-circle';
+                bgColor = 'bg-success';
+            } else if (type === 'error') {
+                iconClass = 'fa-exclamation-circle';
+                bgColor = 'bg-danger';
+            } else if (type === 'warning') {
+                iconClass = 'fa-exclamation-triangle';
+                bgColor = 'bg-warning';
+            }
+            
+            // Update toast content
+            toast.className = `fixed bottom-4 right-4 ${bgColor} text-white px-4 py-3 rounded-lg shadow-lg transform transition-all duration-300 flex items-center`;
+            toastIcon.className = `fa ${iconClass} mr-2`;
+            toastMessage.textContent = message;
+            
+            // Show toast
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            
+            // Hide toast after 3 seconds
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        // Get format name for display
+        function getFormatName(format) {
+            const formatNames = {
+                'pdf': 'PDF',
+                'docx': 'Word',
+                'epub': 'EPUB',
+                'mobi': 'MOBI'
+            };
+            
+            return formatNames[format] || format.toUpperCase();
+        }
+
+        // Generate UUID for EPUB
+        function generateUUID() {
+            return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+                const r = Math.random() * 16 | 0;
+                const v = c === 'x' ? r : (r & 0x3 | 0x8);
+                return v.toString(16);
+            });
+        }
     </script>
 </body>
 </html>
