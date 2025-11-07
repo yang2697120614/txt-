@@ -96,7 +96,7 @@
     <main class="container mx-auto px-4 py-8">
         <!-- Hero Section -->
         <section class="text-center mb-12">
-            <h2 class="text-3xl md:text-4xl font-bold mb-4">简单高效的TXT文件处理工具</h2>
+            <h2 class="text-3xl md:text-4xl font-bold mb-4">简单高效的TXT文件处理工具V1.0</h2>
             <p class="text-gray-600 max-w-2xl mx-auto">支持TXT文件分割和格式转换，让您的文档处理更加便捷。上传文件，选择操作，一键完成！</p>
             <div class="mt-8 flex justify-center">
                 <label for="fileInput" class="cursor-pointer bg-primary hover:bg-blue-600 text-white font-medium py-3 px-6 rounded-lg transition-all-300 flex items-center">
@@ -882,18 +882,65 @@
             results.classList.remove('hidden');
         }
 
-        // Download file
+        // Download file with mobile device compatibility
         function downloadFile(fileName, content, mimeType) {
             try {
-                const blob = typeof content === 'string' ? new Blob([content], { type: mimeType }) : content;
+                // 获取设备信息以优化移动设备下载
+                const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+                
+                // 为不同文件类型设置更兼容的MIME类型，特别是针对移动设备
+                let adjustedMimeType = mimeType;
+                
+                // 针对移动设备优化MIME类型
+                if (isMobile) {
+                    if (fileName.endsWith('.epub') || fileName.endsWith('.mobi')) {
+                        // 对于电子书格式，使用更通用的MIME类型
+                        adjustedMimeType = 'application/octet-stream';
+                    } else if (fileName.endsWith('.pdf')) {
+                        adjustedMimeType = 'application/pdf';
+                    } else if (fileName.endsWith('.docx')) {
+                        adjustedMimeType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+                    }
+                }
+                
+                // 创建或使用现有的Blob对象
+                const blob = typeof content === 'string' ? new Blob([content], { type: adjustedMimeType }) : 
+                             (content instanceof Blob && content.type !== adjustedMimeType) ? 
+                             new Blob([content], { type: adjustedMimeType }) : content;
+                
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement('a');
                 a.href = url;
                 a.download = fileName;
+                
+                // 针对iOS设备的特殊处理
+                if (isMobile && /iPad|iPhone|iPod/.test(navigator.userAgent)) {
+                    a.style.display = 'block';
+                    a.target = '_blank';
+                } else {
+                    a.style.display = 'none';
+                }
+                
                 document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
-                URL.revokeObjectURL(url);
+                
+                // 触发下载
+                if (isMobile && /iPad|iPhone|iPod/.test(navigator.userAgent)) {
+                    // iOS设备可能需要直接点击或使用其他方式
+                    const event = new MouseEvent('click', {
+                        bubbles: true,
+                        cancelable: true,
+                        view: window
+                    });
+                    a.dispatchEvent(event);
+                } else {
+                    a.click();
+                }
+                
+                // 延迟清理以确保下载完成
+                setTimeout(() => {
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                }, 1000);
                 
                 showToast('success', `文件 "${fileName}" 已开始下载`);
             } catch (error) {
